@@ -3,9 +3,13 @@ name: Android build
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
+
   pull_request:
-    branches: [ main ]
+    branches:
+      - main
+
   workflow_dispatch:
 
 permissions:
@@ -17,40 +21,44 @@ concurrency:
 
 jobs:
   build:
-    name: Build FormPilot APK
+    name: Build FormPilot
     runs-on: ubuntu-latest
+    timeout-minutes: 40
 
     steps:
+
+      # 1. Get project files
       - name: Checkout source
         uses: actions/checkout@v4
 
+      # 2. Install Java
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. Install Android SDK
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK packages
+      # 4. Install Android SDK packages
+      - name: Install SDK packages
         run: |
           sdkmanager "platform-tools" \
                      "platforms;android-35" \
                      "build-tools;35.0.0"
 
+      # 5. Repair Gradle wrapper if necessary
       - name: Prepare Gradle wrapper
+        shell: bash
         run: |
+          set -e
+
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
 
           mkdir -p gradle/wrapper
-
-          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
-            curl -fL \
-              https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar \
-              -o gradle/wrapper/gradle-wrapper.jar
-          fi
 
           if [ ! -f gradle/wrapper/gradle-wrapper.properties ]; then
             cat > gradle/wrapper/gradle-wrapper.properties <<'EOF'
@@ -64,18 +72,52 @@ jobs:
           EOF
           fi
 
+          GRADLE_VERSION=$(sed -n 's#.*gradle-\([0-9][0-9.]*\)-\(bin\|all\)\.zip.*#\1#p' gradle/wrapper/gradle-wrapper.properties)
+
+          if [ -z "$GRADLE_VERSION" ]; then
+            echo "ERROR: Could not determine Gradle version."
+            cat gradle/wrapper/gradle-wrapper.properties
+            exit 1
+          fi
+
+          echo "Using Gradle version: $GRADLE_VERSION"
+
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            echo "Downloading Gradle wrapper JAR..."
+
+            curl -fL --retry 3 \
+              "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-wrapper.jar" \
+              -o gradle/wrapper/gradle-wrapper.jar
+          fi
+
+          test -s gradle/wrapper/gradle-wrapper.jar
+
+          echo "Gradle wrapper is ready."
+
+      # 6. Configure Gradle
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # 7. Verify Gradle
       - name: Check Gradle
-        run: ./gradlew --version
+        run: ./gradlew --version --console=plain
 
+      # 8. Run unit tests
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: |
+          ./gradlew testDebugUnitTest \
+            --stacktrace \
+            --console=plain \
+            --warning-mode all
 
+      # 9. Build APK (only if tests pass)
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          ./gradlew assembleDebug \
+            --stacktrace \
+            --console=plain
 
+      # 10. Upload APK
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
