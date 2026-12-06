@@ -3,13 +3,9 @@ name: Android build
 
 on:
   push:
-    branches:
-      - main
-
+    branches: [ main ]
   pull_request:
-    branches:
-      - main
-
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -25,51 +21,61 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Download project files
       - name: Checkout source
         uses: actions/checkout@v4
 
-      # 2. Install Java
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. Install Android SDK
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      # 4. Install required Android SDK packages
       - name: Install Android SDK packages
         run: |
           sdkmanager "platform-tools" \
                      "platforms;android-35" \
                      "build-tools;35.0.0"
 
-      # 5. Set up Gradle
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      # 6. Prepare Gradle wrapper
       - name: Prepare Gradle wrapper
         run: |
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
 
-      # 7. Check Gradle
-      - name: Check Gradle version
+          mkdir -p gradle/wrapper
+
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            curl -fL \
+              https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar \
+              -o gradle/wrapper/gradle-wrapper.jar
+          fi
+
+          if [ ! -f gradle/wrapper/gradle-wrapper.properties ]; then
+            cat > gradle/wrapper/gradle-wrapper.properties <<'EOF'
+          distributionBase=GRADLE_USER_HOME
+          distributionPath=wrapper/dists
+          distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-bin.zip
+          networkTimeout=10000
+          validateDistributionUrl=true
+          zipStoreBase=GRADLE_USER_HOME
+          zipStorePath=wrapper/dists
+          EOF
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Check Gradle
         run: ./gradlew --version
 
-      # 8. Run unit tests
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
-      # 9. Build APK
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      # 10. Upload APK
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
