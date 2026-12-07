@@ -15,18 +15,29 @@ FormPilot is an Android application foundation for securely preparing beneficiar
 
 ## Build
 
-Requirements: JDK 17 and Android SDK Platform 35. From Windows PowerShell:
+Toolchain: Gradle 8.9 (Gradle Wrapper), Android Gradle Plugin 8.7.3, Kotlin 2.0.21, JDK 17, and Android SDK Platform 35. Java and Kotlin bytecode target Java 17. JDK 21 was used for local Codespaces verification because JDK 17 is not installed there.
+
+```bash
+./gradlew --version
+./gradlew tasks
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+```
+
+On Windows PowerShell, use:
 
 ```powershell
 .\gradlew.bat testDebugUnitTest
 .\gradlew.bat assembleDebug
 ```
 
-The APK output is `app\build\outputs\apk\debug\app-debug.apk`. The first Gradle run downloads Gradle and Maven dependencies.
+The APK output is `app/build/outputs/apk/debug/app-debug.apk`. The first Gradle run downloads the pinned Gradle distribution and Maven dependencies.
+
+GitHub Actions runs the unit tests and debug build on pushes and pull requests to `main`, and uploads the APK as the `FormPilot-debug` workflow artifact.
 
 ## Important limitations
 
-The current environment used to create this project did not have Java, Gradle, or the Android SDK installed, so a local APK could not be built or runtime-tested. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for what is implemented and what remains.
+The debug build and unit tests have been verified locally. This confirms compilation and packaging, but does not replace installation/device testing. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for what is implemented and what remains.
 
 AI document interpretation, consent-gated extraction, camera capture, biometric unlock, configurable auto-lock duration, website profiles, mapping, form population, registration history, and verified live SEGOP compatibility are not implemented. OCR is on-device, but extracted text must be reviewed and manually entered into the structured fields. This project must not be used to submit real registrations until security, workflow, and live-site testing are completed.
 

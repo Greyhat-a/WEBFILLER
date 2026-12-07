@@ -37,8 +37,13 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Accept Android SDK licences
+        shell: bash
         run: |
+          set +e
           yes | sdkmanager --licenses
+          sdkmanager_status=${PIPESTATUS[1]}
+          set -e
+          exit "$sdkmanager_status"
 
       - name: Install Android SDK packages
         run: |
