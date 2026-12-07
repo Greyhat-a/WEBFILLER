@@ -76,10 +76,10 @@ class EncryptedDocumentStore(
                 throw IllegalStateException("A protected document could not be removed.")
             }
         }
+    }
 
-        private companion object {
-            const val BUFFER_SIZE = 8 * 1024
-            const val MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
-        }
+    private companion object {
+        const val BUFFER_SIZE = 8 * 1024
+        const val MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
     }
 }

@@ -26,9 +26,7 @@ class SecureVault {
 
     fun deleteKey() {
         val store = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-        if (store.containsAlias(KEY_ALIAS) && !store.deleteEntry(KEY_ALIAS)) {
-            throw IllegalStateException("The local encryption key could not be removed.")
-        }
+        if (store.containsAlias(KEY_ALIAS)) store.deleteEntry(KEY_ALIAS)
     }
 
     private fun getOrCreateKey(): SecretKey {
