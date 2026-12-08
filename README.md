@@ -10,7 +10,7 @@ FormPilot is an Android application foundation for securely preparing beneficiar
 - Structured beneficiary creation, editing, search, duplicate checks, masked NIN display, explicit verification, and deletion.
 - Android Photo Picker import with on-device Google ML Kit text recognition and OCR text review.
 - Gemini API-key storage encrypted by Android Keystore and a connection test that sends no beneficiary data.
-- An HTTPS-only WebView restricted to the SEGOP host, manual sign-in, visible-page signed-in marker check, and read-only form structure inspection.
+- A Websites page for SEGOP and DMIS. SEGOP opens in an HTTPS-only, host-restricted WebView with manual sign-in, navigation controls, loading/error/offline states, and persistent WebView cookies. The official DMIS address is not verified, so DMIS is shown but cannot yet be opened.
 - No automatic form submission; website credentials are not read or stored.
 
 ## Build
@@ -37,7 +37,7 @@ GitHub Actions runs the unit tests and debug build on pushes and pull requests t
 
 ## Important limitations
 
-The debug build and unit tests have been verified locally. This confirms compilation and packaging, but does not replace installation/device testing. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for what is implemented and what remains.
+The debug build and unit tests have been verified locally. This confirms compilation and packaging, but does not replace installation/device testing. The existing SEGOP registration URL responded during endpoint verification and redirected to SEGOP's login page; this is not an Android WebView/device verification. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for what is implemented and what remains.
 
 AI document interpretation, consent-gated extraction, camera capture, biometric unlock, configurable auto-lock duration, website profiles, mapping, form population, registration history, and verified live SEGOP compatibility are not implemented. OCR is on-device, but extracted text must be reviewed and manually entered into the structured fields. This project must not be used to submit real registrations until security, workflow, and live-site testing are completed.
 
