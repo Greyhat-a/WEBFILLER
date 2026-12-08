@@ -63,4 +63,43 @@ class BeneficiaryValidationTest {
         assertTrue(BeneficiaryValidation.isDuplicate(candidate, listOf(saved)))
         assertFalse(BeneficiaryValidation.isDuplicate(candidate.copy(dateOfBirth = ""), listOf(saved)))
     }
+
+    @Test
+    fun extractionSuggestionsDoNotReplaceExistingOrVerifiedValuesWithoutConfirmation() {
+        val record = BeneficiaryRecord(
+            id = "person",
+            fullName = "Verified Name",
+            verified = true,
+            verifiedFields = setOf("fullName"),
+            extractionSuggestions = mapOf(
+                "fullName" to ExtractedValue(
+                    value = "Different Name",
+                    confidence = 0.72,
+                    evidence = "Different Name"
+                )
+            )
+        )
+
+        assertNull(BeneficiaryFields.applySuggestion(record, "fullName"))
+
+        val accepted = requireNotNull(
+            BeneficiaryFields.applySuggestion(record, "fullName", allowReplacingExisting = true)
+        )
+        assertEquals("Different Name", accepted.fullName)
+        assertFalse(accepted.verified)
+        assertFalse("fullName" in accepted.verifiedFields)
+        assertEquals("AI_EXTRACTED", accepted.fieldSources["fullName"])
+        assertFalse("fullName" in accepted.extractionSuggestions)
+    }
+
+    @Test
+    fun extractionConflictDetectionHighlightsDisagreementButNotMatchingValues() {
+        val record = BeneficiaryRecord(id = "person", nin = "AB123")
+        val suggestions = mapOf(
+            "nin" to ExtractedValue("XY999", 0.9, "XY999"),
+            "district" to ExtractedValue("Kampala", 0.8, "Kampala")
+        )
+
+        assertEquals(setOf("nin"), BeneficiaryFields.findConflicts(record, suggestions))
+    }
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ug.formpilot.data.BeneficiaryRecord
+import ug.formpilot.data.BeneficiaryFields
 import ug.formpilot.security.PinSecurity
 import java.util.UUID
 
@@ -157,7 +158,12 @@ fun FormPilotRoot(
             onSave = { record -> viewModel.save(record) { editingRecord = null } },
             onImportDocument = { uri, onImported, onError ->
                 viewModel.importDocument(uri, onImported, onError)
-            }
+            },
+            onReadDocument = viewModel::readDocument,
+            onDeleteDocument = viewModel::deleteDocument,
+            isExtractingInformation = state.isExtractingInformation,
+            geminiKeyConfigured = state.geminiKeyConfigured,
+            onExtractInformation = viewModel::extractBeneficiaryInformation
         )
     }
 
@@ -185,7 +191,10 @@ fun FormPilotRoot(
             text = { Text("Confirm that you reviewed the beneficiary details and supporting documents. This will mark the record as verified.") },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.save(record.copy(verified = true))
+                    val verifiedFields = BeneficiaryFields.labels.keys.filterTo(mutableSetOf()) { key ->
+                        !BeneficiaryFields.value(record, key).isNullOrBlank()
+                    }
+                    viewModel.save(record.copy(verified = true, verifiedFields = verifiedFields))
                     verifyRecord = null
                 }) { Text("Mark verified") }
             },

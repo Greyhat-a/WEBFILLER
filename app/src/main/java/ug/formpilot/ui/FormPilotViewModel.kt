@@ -12,14 +12,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ug.formpilot.FormPilotApplication
 import ug.formpilot.ai.GeminiConnectionException
+import ug.formpilot.ai.GeminiDocumentText
+import ug.formpilot.ai.GeminiExtraction
+import ug.formpilot.data.BeneficiaryDocument
+import ug.formpilot.data.BeneficiaryFields
 import ug.formpilot.data.BeneficiaryRecord
 import ug.formpilot.data.BeneficiaryValidation
+import ug.formpilot.data.DocumentOcrProcessor
 
 data class BeneficiaryUiState(
     val records: List<BeneficiaryRecord> = emptyList(),
     val isLoading: Boolean = true,
     val geminiKeyConfigured: Boolean = false,
     val isTestingGemini: Boolean = false,
+    val isExtractingInformation: Boolean = false,
     val message: String? = null,
     val error: String? = null
 )
@@ -71,7 +77,17 @@ class FormPilotViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                     return@launch
                 }
-                val updated = record.copy(updatedAt = System.currentTimeMillis())
+                val verifiedFields = if (record.verified) {
+                    record.verifiedFields + BeneficiaryFields.labels.keys.filter { key ->
+                        !BeneficiaryFields.value(record, key).isNullOrBlank()
+                    }
+                } else {
+                    record.verifiedFields
+                }
+                val updated = record.copy(
+                    updatedAt = System.currentTimeMillis(),
+                    verifiedFields = verifiedFields
+                )
                 withContext(Dispatchers.IO) { repository.save(updated) }
                 mutableState.value = mutableState.value.copy(
                     records = (current.filterNot { it.id == updated.id } + updated)
@@ -104,13 +120,104 @@ class FormPilotViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun importDocument(uri: Uri, onImported: (String) -> Unit, onError: (String) -> Unit) {
+    fun importDocument(
+        uri: Uri,
+        onImported: (BeneficiaryDocument) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            var importedId: String? = null
+            try {
+                val document = withContext(Dispatchers.IO) {
+                    val stored = repository.importDocument(uri)
+                    importedId = stored.id
+                    val bytes = repository.readDocument(stored.id)
+                    val (text, error) = try {
+                        DocumentOcrProcessor(getApplication()).process(bytes, stored.mimeType) to null
+                    } catch (exception: Exception) {
+                        "" to (exception.message ?: "Document OCR could not be completed.")
+                    }
+                    BeneficiaryDocument(
+                        id = stored.id,
+                        displayName = stored.displayName,
+                        mimeType = stored.mimeType,
+                        ocrText = text,
+                        ocrError = error
+                    )
+                }
+                onImported(document)
+            } catch (exception: Exception) {
+                importedId?.let { id ->
+                    withContext(Dispatchers.IO) { repository.deleteDocument(id) }
+                }
+                onError(exception.message ?: "The document could not be stored.")
+            }
+        }
+    }
+
+    fun deleteDocument(id: String) {
         viewModelScope.launch {
             try {
-                val id = withContext(Dispatchers.IO) { repository.importDocument(uri) }
-                onImported(id)
+                withContext(Dispatchers.IO) { repository.deleteDocument(id) }
             } catch (exception: Exception) {
-                onError(exception.message ?: "The document could not be stored.")
+                mutableState.value = mutableState.value.copy(
+                    error = exception.message ?: "The document could not be removed."
+                )
+            }
+        }
+    }
+
+    fun readDocument(id: String, onRead: (ByteArray) -> Unit, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) { repository.readDocument(id) }
+                onRead(bytes)
+            } catch (exception: Exception) {
+                onError(exception.message ?: "The document preview could not be opened.")
+            }
+        }
+    }
+
+    fun extractBeneficiaryInformation(
+        record: BeneficiaryRecord,
+        onExtracted: (GeminiExtraction) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (!formPilotApplication.geminiKeyStore.hasKey()) {
+            onError("Save a Gemini API key in Settings before requesting AI extraction.")
+            return
+        }
+        val documents = record.documents
+            .filter { it.ocrText.isNotBlank() }
+            .map { GeminiDocumentText(it.displayName, it.ocrText) }
+            .ifEmpty {
+                record.ocrText.takeIf(String::isNotBlank)?.let {
+                    listOf(GeminiDocumentText("Previously imported document", it))
+                }.orEmpty()
+            }
+        if (documents.isEmpty()) {
+            onError("Run OCR on at least one attached document before requesting extraction.")
+            return
+        }
+        viewModelScope.launch {
+            mutableState.value = mutableState.value.copy(isExtractingInformation = true)
+            try {
+                val extraction = withContext(Dispatchers.IO) {
+                    val key = formPilotApplication.geminiKeyStore.load()
+                    formPilotApplication.geminiApiClient.extractBeneficiaryInformation(key, documents)
+                }
+                if (extraction.fields.isEmpty()) {
+                    onError(
+                        extraction.warnings.firstOrNull()
+                            ?: "Gemini did not find supported information in the selected OCR text."
+                    )
+                } else {
+                    onExtracted(extraction)
+                }
+            } catch (exception: Exception) {
+                onError(exception.message ?: "Beneficiary information could not be extracted.")
+            } finally {
+                mutableState.value = mutableState.value.copy(isExtractingInformation = false)
             }
         }
     }

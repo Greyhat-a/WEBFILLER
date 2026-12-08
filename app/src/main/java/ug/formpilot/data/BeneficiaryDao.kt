@@ -10,6 +10,9 @@ interface BeneficiaryDao {
     @Query("SELECT * FROM secure_beneficiaries ORDER BY updatedAt DESC")
     suspend fun getAll(): List<SecureRecordEntity>
 
+    @Query("SELECT * FROM secure_beneficiaries WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): SecureRecordEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(record: SecureRecordEntity)
 
