@@ -11,7 +11,7 @@ Status reflects code present in this workspace. The Gradle 8.9 build was verifie
 | Document import and OCR | PARTIALLY IMPLEMENTED | Image Photo Picker and ML Kit text recognition are implemented; files are encrypted at rest. CameraX, crop/rotate/enhance, quality checks, categorisation, and source-linked field extraction are absent. |
 | AI provider integration | PARTIALLY IMPLEMENTED | Gemini key can be stored encrypted and connection-tested without sending beneficiary data. AI extraction, explicit consent flow, response validation, model selection, and rate-limit handling are not implemented. |
 | Universal form engine | PARTIALLY IMPLEMENTED | Live DOM inspection reports form structure without reading field values. Mapping, change detection, populating, dropdown sequencing, and read-back verification are not implemented. |
-| Government websites | PARTIALLY IMPLEMENTED | SEGOP opens at the existing registration URL in a host-restricted HTTPS WebView with manual sign-in, Back/Forward/Refresh/Stop, loading/offline/error states, and persistent domain-scoped WebView cookies. Its existing URL responded and redirected to the SEGOP login page in an HTTP check; Android WebView/device compatibility remains unverified. DMIS is listed but cannot open because no official URL is present or verified. |
+| Government websites | PARTIALLY IMPLEMENTED | SEGOP and DMIS open in HTTPS-only WebViews restricted to their respective hosts, with manual sign-in, Back/Forward/Refresh/Stop, loading/offline/error states, and persistent host-scoped WebView cookies. Both configured URLs passed TLS verification and redirected to their respective `/login` pages in endpoint checks; Android WebView/device compatibility remains unverified. |
 | Automatic form submission | NOT IMPLEMENTED | Intentionally excluded. Users must review and submit manually on the website. |
 | Tests | PASSING | All 4 `BeneficiaryValidationTest` unit tests pass with a fresh test execution. |
 | APK / ZIP artifacts | DEBUG APK BUILT | `app/build/outputs/apk/debug/app-debug.apk`; GitHub Actions uploads this APK as a workflow artifact. |
@@ -21,5 +21,4 @@ Status reflects code present in this workspace. The Gradle 8.9 build was verifie
 1. Install and test the app on supported Android devices.
 2. Add tests for encryption, PIN lockout, Room behavior, OCR, and WebView navigation.
 3. Implement consent-based AI, richer document capture, website profile/mapping persistence, and safely gated form population.
-4. Confirm the official DMIS address with its operator before enabling it.
-5. Test SEGOP only with an authorised account; never submit test data.
+4. Test SEGOP and DMIS on supported Android devices using authorised accounts; never submit test data.

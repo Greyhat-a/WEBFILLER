@@ -9,7 +9,7 @@
 - `EncryptedDocumentStore` stores imported images under app-private storage as authenticated ciphertext.
 - `PinSecurity` stores a salted PBKDF2-HMAC-SHA256 verifier and retry lockout state in private preferences.
 - `GeminiKeyStore` encrypts a user-entered key with the Keystore AES key; `GeminiApiClient` only tests access to the model-list endpoint and never sends beneficiary data.
-- `WebsiteScreen` provides the SEGOP/DMIS directory and a restricted SEGOP WebView. It does not install a JavaScript bridge, read form values, or submit forms. DMIS must remain unavailable until its official URL is confirmed.
+- `WebsiteScreen` provides a per-host restricted WebView for SEGOP and DMIS. It does not install a JavaScript bridge, read form values, or submit forms. Each website's cookies/storage remain scoped to its own host/origin.
 
 ## Local checks
 

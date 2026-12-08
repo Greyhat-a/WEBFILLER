@@ -52,15 +52,26 @@ import org.json.JSONObject
 private const val SEGOP_HOST = "segop.mglsd.go.ug"
 private const val SEGOP_REGISTRATION_URL =
     "https://segop.mglsd.go.ug/dashboard/registration/elder-registration"
+private const val DMIS_HOST = "dmis.mglsd.go.ug"
+private const val DMIS_DASHBOARD_URL = "https://dmis.mglsd.go.ug/dashboard"
 
-private enum class GovernmentSystem(val title: String, val description: String) {
+private enum class GovernmentSystem(
+    val title: String,
+    val description: String,
+    val host: String,
+    val initialUrl: String
+) {
     SEGOP(
         title = "SEGOP",
-        description = "Older Persons Registration"
+        description = "Older Persons Registration",
+        host = SEGOP_HOST,
+        initialUrl = SEGOP_REGISTRATION_URL
     ),
     DMIS(
         title = "DMIS",
-        description = "Disability Management Information System"
+        description = "Disability Management Information System",
+        host = DMIS_HOST,
+        initialUrl = DMIS_DASHBOARD_URL
     )
 }
 
@@ -76,23 +87,18 @@ fun WebsiteScreen(
         selectedSystem = null
     }
 
-    if (selectedSystem == GovernmentSystem.SEGOP) {
-        SegopBrowser(
+    selectedSystem?.let { system ->
+        GovernmentSystemBrowser(
+            system = system,
             context = context,
             modifier = modifier,
             onBack = { selectedSystem = null },
             onNotice = onNotice
         )
-    } else {
+    } ?: run {
         WebsiteDirectory(
             modifier = modifier,
-            selectedSystem = selectedSystem,
-            onSelect = { system ->
-                selectedSystem = system
-                if (system == GovernmentSystem.DMIS) {
-                    onNotice("The official DMIS website address has not been verified. No address was opened.")
-                }
-            }
+            onSelect = { selectedSystem = it }
         )
     }
 }
@@ -100,7 +106,6 @@ fun WebsiteScreen(
 @Composable
 private fun WebsiteDirectory(
     modifier: Modifier,
-    selectedSystem: GovernmentSystem?,
     onSelect: (GovernmentSystem) -> Unit
 ) {
     Column(
@@ -124,28 +129,7 @@ private fun WebsiteDirectory(
                 ) {
                     Text(system.title, style = MaterialTheme.typography.titleLarge)
                     Text(system.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (system == GovernmentSystem.SEGOP) {
-                        Text("Open SEGOP in FormPilot", color = MaterialTheme.colorScheme.primary)
-                    } else {
-                        Text(
-                            "Website address not verified — unavailable until confirmed",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-        }
-        if (selectedSystem == GovernmentSystem.DMIS) {
-            Card {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text("DMIS cannot be opened yet.", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "The project contains no DMIS address, and an official address could not be verified. " +
-                            "FormPilot will not guess or open an unrelated site."
-                    )
+                    Text("Open ${system.title} in FormPilot", color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -157,23 +141,24 @@ private fun WebsiteDirectory(
 }
 
 @Composable
-private fun SegopBrowser(
+private fun GovernmentSystemBrowser(
+    system: GovernmentSystem,
     context: Context,
     modifier: Modifier,
     onBack: () -> Unit,
     onNotice: (String) -> Unit
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var currentUrl by remember { mutableStateOf(SEGOP_REGISTRATION_URL) }
+    var currentUrl by remember(system) { mutableStateOf(system.initialUrl) }
     var isLoading by remember { mutableStateOf(true) }
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var marker by remember { mutableStateOf("") }
+    var marker by remember(system) { mutableStateOf("") }
     var sessionMarkerFound by remember { mutableStateOf(false) }
     var inspectedFields by remember { mutableStateOf<List<String>>(emptyList()) }
     var inspectionMessage by remember {
-        mutableStateOf("Inspect the current SEGOP page to see its form structure.")
+        mutableStateOf("Inspect the current ${system.title} page to see its form structure.")
     }
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -212,7 +197,7 @@ private fun SegopBrowser(
         ) {
             OutlinedButton(onClick = onBack) { Text("Websites") }
             Column(modifier = Modifier.weight(1f)) {
-                Text("SEGOP", style = MaterialTheme.typography.titleMedium)
+                Text(system.title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     currentUrl,
                     style = MaterialTheme.typography.labelSmall,
@@ -275,9 +260,9 @@ private fun SegopBrowser(
                                 view: WebView?,
                                 request: WebResourceRequest
                             ): Boolean {
-                                val allowed = isAuthorisedSegopUrl(request.url)
+                                val allowed = isAuthorisedUrl(request.url, system)
                                 if (!allowed) {
-                                    onNotice("Navigation blocked: FormPilot only opens the verified SEGOP HTTPS domain.")
+                                    onNotice("Navigation blocked: FormPilot only opens the verified ${system.title} HTTPS domain.")
                                 }
                                 return !allowed
                             }
@@ -312,9 +297,9 @@ private fun SegopBrowser(
                                 if (request?.isForMainFrame == true) {
                                     isLoading = false
                                     errorMessage = if (!hasNetworkConnection(context)) {
-                                        "You appear to be offline. Reconnect to the internet, then refresh SEGOP."
+                                        "You appear to be offline. Reconnect to the internet, then refresh ${system.title}."
                                     } else {
-                                        "SEGOP could not be loaded. Check your connection or try again later."
+                                        "${system.title} could not be loaded. Check your connection or try again later."
                                     }
                                 }
                             }
@@ -327,7 +312,7 @@ private fun SegopBrowser(
                                 super.onReceivedHttpError(view, request, errorResponse)
                                 if (request?.isForMainFrame == true) {
                                     isLoading = false
-                                    errorMessage = "SEGOP returned an HTTP error (${errorResponse?.statusCode ?: "unknown"})."
+                                    errorMessage = "${system.title} returned an HTTP error (${errorResponse?.statusCode ?: "unknown"})."
                                 }
                             }
 
@@ -338,11 +323,11 @@ private fun SegopBrowser(
                             ) {
                                 handler?.cancel()
                                 isLoading = false
-                                errorMessage = "SEGOP's HTTPS certificate could not be verified. Navigation was stopped."
+                                errorMessage = "${system.title}'s HTTPS certificate could not be verified. Navigation was stopped."
                             }
                         }
                         webView = this
-                        loadUrl(SEGOP_REGISTRATION_URL)
+                        loadUrl(system.initialUrl)
                     }
                 },
                 update = { webView = it }
@@ -359,7 +344,7 @@ private fun SegopBrowser(
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator()
-                        Text("Loading SEGOP…", modifier = Modifier.padding(top = 12.dp))
+                        Text("Loading ${system.title}…", modifier = Modifier.padding(top = 12.dp))
                     } else {
                         Text(
                             errorMessage.orEmpty(),
@@ -379,7 +364,7 @@ private fun SegopBrowser(
             }
         }
 
-        Card {
+        if (system == GovernmentSystem.SEGOP) Card {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -422,17 +407,17 @@ private fun SegopBrowser(
                                     Uri.parse(parsed?.optString("url").orEmpty()).host
                                 }.getOrNull()
                                 sessionMarkerFound =
-                                    parsed?.optBoolean("matched", false) == true && resultHost == SEGOP_HOST
+                                    parsed?.optBoolean("matched", false) == true && resultHost == system.host
                                 onNotice(
                                     if (sessionMarkerFound) {
-                                        "The visible text was found on the SEGOP domain; this does not verify account identity."
+                                        "The visible text was found on the ${system.title} domain; this does not verify account identity."
                                     } else {
-                                        "The visible text was not found on the current SEGOP page."
+                                        "The visible text was not found on the current ${system.title} page."
                                     }
                                 )
                             } ?: run {
                                 sessionMarkerFound = false
-                                onNotice("Wait for the SEGOP page to open before checking its visible text.")
+                                onNotice("Wait for the ${system.title} page to open before checking its visible text.")
                             }
                         }
                     },
@@ -440,7 +425,7 @@ private fun SegopBrowser(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Check visible text") }
                 Text(
-                    if (sessionMarkerFound) "Visible text found on SEGOP."
+                    if (sessionMarkerFound) "Visible text found on ${system.title}."
                     else "No visible-text match has been checked.",
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -475,7 +460,7 @@ private fun SegopBrowser(
                                 }
                             }
                         } ?: run {
-                            inspectionMessage = "Wait for the SEGOP page to open before inspecting it."
+                            inspectionMessage = "Wait for the ${system.title} page to open before inspecting it."
                         }
                     },
                     enabled = !isLoading && errorMessage == null,
@@ -489,8 +474,8 @@ private fun SegopBrowser(
     }
 }
 
-private fun isAuthorisedSegopUrl(uri: Uri): Boolean =
-    uri.scheme == "https" && uri.host == SEGOP_HOST
+private fun isAuthorisedUrl(uri: Uri, system: GovernmentSystem): Boolean =
+    uri.scheme == "https" && uri.host == system.host
 
 private fun parseJavascriptJson(result: String?): JSONObject? {
     if (result.isNullOrBlank() || result == "null") return null
